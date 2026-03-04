@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FocusFlow · Settings</title>
+  <!-- Font & icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Inter', sans-serif;
+    }
+
+    :root {
+      --bg-primary: #f8fafc;
+      --bg-sidebar: rgba(255,255,255,0.75);
+      --card-bg: rgba(255,255,255,0.8);
+      --text-primary: #0b1120;
+      --text-secondary: #334155;
+      --glass-border: rgba(255,255,255,0.5);
+      --shadow: 0 20px 35px -8px rgba(0,0,0,0.1), 0 0 0 1px rgba(0,0,0,0.02);
+      --accent-indigo: #4f46e5;
+      --accent-purple: #c084fc;
+      --accent-green: #10b981;
+      --accent-orange: #f59e0b;
+      --accent-red: #ef4444;
+      --chart-grid: #e2e8f0;
+      --card-blur: blur(12px);
+      --icon-bg: #ffffffcc;
+    }
+
+    body.dark {
+      --bg-primary: #0f172a;
+      --bg-sidebar: rgba(18,25,40,0.8);
+      --card-bg: rgba(30,41,59,0.7);
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --glass-border: rgba(255,255,255,0.06);
+      --shadow: 0 20px 35px -8px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.03);
+      --chart-grid: #334155;
+      --icon-bg: #1e293b;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      transition: background-color 0.3s ease, color 0.2s ease;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+    }
+
+    /* Page transition */
+    .page-transition {
+      position: fixed;
+      inset: 0;
+      background: var(--bg-primary);
+      z-index: 10000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(10px);
+    }
+    .page-transition.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .transition-spinner {
+      width: 48px;
+      height: 48px;
+      border: 3px solid var(--accent-indigo);
+      border-top-color: var(--accent-purple);
+      border-radius: 50%;
+      animation: spin 0.8s infinite linear;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Loading animation */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      background: var(--bg-primary);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      transition: opacity 0.5s ease, visibility 0.5s;
+      pointer-events: none;
+    }
+    .loading-spinner {
+      width: 64px;
+      height: 64px;
+      border: 4px solid var(--accent-indigo);
+      border-top-color: var(--accent-purple);
+      border-radius: 50%;
+      animation: spin 1s infinite linear;
+    }
+
+    /* Main container */
+    .settings-wrapper {
+      max-width: 1000px;
+      width: 100%;
+      margin: 0 auto;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.6s ease, transform 0.5s ease;
+    }
+    .settings-wrapper.loaded {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Header */
+    .settings-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 30px;
+      background: var(--card-bg);
+      backdrop-filter: var(--card-blur);
+      border: 1px solid var(--glass-border);
+      border-radius: 60px;
+      padding: 12px 24px;
+      box-shadow: var(--shadow);
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .back-btn {
+      background: var(--icon-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 40px;
+      padding: 10px 20px;
+      color: var(--text-primary);
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+    }
+    .back-btn:hover {
+      background: var(--accent-indigo);
+      color: white;
+      transform: translateX(-4px);
+    }
+    .page-title {
+      font-family: 'Poppins', sans-serif;
+      font-size: 1.8rem;
+      background: linear-gradient(135deg, var(--accent-indigo), var(--accent-purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .theme-toggle {
+      background: var(--icon-bg);
+      border-radius: 40px;
+      padding: 6px;
+      width: 64px;
+      display: flex;
+      justify-content: space-between;
+      border: 1px solid var(--glass-border);
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .theme-toggle i {
+      font-size: 1.5rem;
+      border-radius: 30px;
+      padding: 6px 12px;
+      transition: 0.2s;
+      color: var(--text-secondary);
+    }
+    .theme-toggle i.active {
+      background: var(--accent-indigo);
+      color: white;
+    }
+
+    /* Settings navigation */
+    .settings-nav {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 30px;
+      background: var(--card-bg);
+      backdrop-filter: var(--card-blur);
+      border: 1px solid var(--glass-border);
+      border-radius: 50px;
+      padding: 10px;
+      overflow-x: auto;
+      flex-wrap: wrap;
+    }
+    .settings-nav-item {
+      padding: 12px 25px;
+      border-radius: 40px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .settings-nav-item i { font-size: 1.1rem; }
+    .settings-nav-item.active {
+      background: linear-gradient(135deg, var(--accent-indigo), var(--accent-purple));
+      color: white;
+    }
+    .settings-nav-item:hover:not(.active) {
+      background: rgba(79,70,229,0.1);
+    }
+
+    /* Settings sections */
+    .settings-section {
+      display: none;
+      animation: fadeIn 0.4s ease;
+    }
+    .settings-section.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      0% { opacity: 0; transform: translateY(10px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Settings cards */
+    .settings-card {
+      background: var(--card-bg);
+      backdrop-filter: var(--card-blur);
+      border: 1px solid var(--glass-border);
+      border-radius: 40px;
+      padding: 30px;
+      box-shadow: var(--shadow);
+      margin-bottom: 25px;
+    }
+    .card-title {
+      font-size: 1.3rem;
+      font-weight: 600;
+      margin-bottom: 25px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 15px;
+      border-bottom: 2px solid var(--chart-grid);
+    }
+    .card-title i { color: var(--accent-purple); }
+
+    /* Setting rows */
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 0;
+      border-bottom: 1px solid var(--chart-grid);
+    }
+    .setting-row:last-child {
+      border-bottom: none;
+    }
+    .setting-info {
+      flex: 1;
+    }
+    .setting-name {
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+    .setting-desc {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+    .setting-control {
+      margin-left: 20px;
+    }
+
+    /* Toggle switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 60px;
+      height: 30px;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: var(--chart-grid);
+      transition: .3s;
+      border-radius: 30px;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 24px;
+      width: 24px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .3s;
+      border-radius: 50%;
+    }
+    input:checked + .slider {
+      background: linear-gradient(135deg, var(--accent-indigo), var(--accent-purple));
+    }
+    input:checked + .slider:before {
+      transform: translateX(30px);
+    }
+
+    /* Select input */
+    .setting-select {
+      background: var(--icon-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 30px;
+      padding: 10px 20px;
+      color: var(--text-primary);
+      font-size: 0.95rem;
+      outline: none;
+      cursor: pointer;
+      min-width: 150px;
+    }
+    .setting-select:focus {
+      border-color: var(--accent-indigo);
+    }
+
+    /* Number input */
+    .number-input {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .number-input button {
+      width: 36px;
+      height: 36px;
+      border-radius: 36px;
+      border: 1px solid var(--glass-border);
+      background: var(--icon-bg);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 1.2rem;
+    }
+    .number-input button:hover {
+      background: var(--accent-indigo);
+      color: white;
+    }
+    .number-input input {
+      width: 60px;
+      text-align: center;
+      background: var(--icon-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 30px;
+      padding: 8px;
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* Color picker */
+    .color-picker {
+      display: flex;
+      gap: 10px;
+    }
+    .color-option {
+      width: 40px;
+      height: 40px;
+      border-radius: 40px;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: 2px solid transparent;
+    }
+    .color-option:hover {
+      transform: scale(1.1);
+    }
+    .color-option.active {
+      border-color: var(--text-primary);
+      transform: scale(1.1);
+    }
+
+    /* Danger zone */
+    .danger-zone {
+      background: rgba(239, 68, 68, 0.1);
+      border: 2px solid var(--accent-red);
+    }
+    .danger-btn {
+      background: var(--accent-red);
+      color: white;
+      border: none;
+      padding: 12px 25px;
+      border-radius: 40px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .danger-btn:hover {
+      background: #dc2626;
+      transform: scale(1.02);
+    }
+
+    /* Save bar */
+    .save-bar {
+      position: sticky;
+      bottom: 20px;
+      background: var(--card-bg);
+      backdrop-filter: var(--card-blur);
+      border: 1px solid var(--glass-border);
+      border-radius: 60px;
+      padding: 15px 30px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 15px;
+      margin-top: 40px;
+      box-shadow: var(--shadow);
+    }
+    .save-btn {
+      background: linear-gradient(135deg, var(--accent-indigo), var(--accent-purple));
+      color: white;
+      border: none;
+      padding: 12px 35px;
+      border-radius: 40px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 1.1rem;
+    }
+    .save-btn:hover {
+      transform: scale(1.05);
+      box-shadow: 0 15px 25px -12px var(--accent-indigo);
+    }
+    .reset-btn {
+      background: var(--icon-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-secondary);
+      padding: 12px 35px;
+      border-radius: 40px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .reset-btn:hover {
+      background: var(--text-secondary);
+      color: white;
+    }
+
+    /* Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      backdrop-filter: blur(5px);
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    .modal.active {
+      display: flex;
+    }
+    .modal-content {
+      background: var(--card-bg);
+      backdrop-filter: var(--card-blur);
+      border: 1px solid var(--glass-border);
+      border-radius: 50px;
+      padding: 40px;
+      max-width: 450px;
+      width: 90%;
+      box-shadow: var(--shadow);
+      animation: modalPop 0.3s ease-out;
+    }
+    @keyframes modalPop {
+      0% { opacity: 0; transform: scale(0.9); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .modal h3 {
+      font-size: 1.8rem;
+      margin-bottom: 20px;
+      color: var(--accent-red);
+    }
+    .modal p {
+      color: var(--text-secondary);
+      margin-bottom: 30px;
+      line-height: 1.6;
+    }
+    .modal-buttons {
+      display: flex;
+      gap: 15px;
+    }
+    .modal-btn {
+      flex: 1;
+      padding: 15px;
+      border-radius: 40px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .modal-btn.confirm {
+      background: var(--accent-red);
+      color: white;
+    }
+    .modal-btn.cancel {
+      background: var(--icon-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-secondary);
+    }
+    .modal-btn:hover {
+      transform: scale(1.02);
+    }
+
+    /* AI Assistant */
+    .ai-assistant {
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      z-index: 1000;
+    }
+    .ai-toggle {
+      width: 60px;
+      height: 60px;
+      border-radius: 60px;
+      background: linear-gradient(135deg, var(--accent-indigo), var(--accent-purple));
+      border: none;
+      color: white;
+      font-size: 1.8rem;
+      cursor: pointer;
+      box-shadow: 0 10px 25px -5px var(--accent-indigo);
+      animation: pulse 2s infinite;
+    }
+    .ai-toggle:hover {
+      transform: scale(1.1);
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(79,70,229,0.7); }
+      70% { box-shadow: 0 0 0 15px rgba(79,70,229,0); }
+      100% { box-shadow: 0 0 0 0 rgba(79,70,229,0); }
+    }
+    .ai-chat {
+      position: absolute;
+      bottom: 80px;
+      right: 0;
+      width: 350px;
+      height: 500px;
+      background: var(--card-bg);
+      backdrop-filter: var(--card-blur);
+      border: 1px solid var(--glass-border);
+      border-radius: 30px;
+      box-shadow: var(--shadow);
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .ai-chat.active {
+      display: flex;
+    }
+    .ai-header {
+      padding: 20px;
+      border-bottom: 1px solid var(--glass-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .ai-header button {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .ai-messages {
+      flex: 1;
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+    .message {
+      max-width: 80%;
+    }
+    .user-message {
+      align-self: flex-end;
+    }
+    .user-message .message-content {
+      background: var(--accent-indigo);
+      color: white;
+      padding: 12px 18px;
+      border-radius: 25px 25px 5px 25px;
+    }
+    .ai-message .message-content {
+      background: var(--icon-bg);
+      padding: 12px 18px;
+      border-radius: 25px 25px 25px 5px;
+    }
+    .ai-input {
+      padding: 15px;
+      border-top: 1px solid var(--glass-border);
+      display: flex;
+      gap: 10px;
+    }
+    .ai-input input {
+      flex: 1;
+      padding: 12px 18px;
+      border-radius: 40px;
+      border: 1px solid var(--glass-border);
+      background: var(--icon-bg);
+      color: var(--text-primary);
+    }
+    .ai-input button {
+      width: 45px;
+      height: 45px;
+      border-radius: 45px;
+      background: var(--accent-indigo);
+      border: none;
+      color: white;
+      cursor: pointer;
+    }
+    .ai-suggestions {
+      padding: 0 15px 15px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .suggestion-btn {
+      padding: 8px 15px;
+      border-radius: 30px;
+      background: var(--icon-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .suggestion-btn:hover {
+      background: var(--accent-indigo);
+      color: white;
+    }
+
+    /* Responsive */
+    @media (max-width: 700px) {
+      .setting-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 15px;
+      }
+      .setting-control {
+        margin-left: 0;
+        width: 100%;
+      }
+      .setting-select {
+        width: 100%;
+      }
+      .save-bar {
+        flex-direction: column;
+      }
+      .save-bar button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Page transition -->
+  <div class="page-transition" id="pageTransition">
+    <div class="transition-spinner"></div>
+  </div>
+
+  <!-- Loading animation -->
+  <div id="loading-screen"><div class="loading-spinner"></div></div>
+
+  <!-- Confirmation modal -->
+  <div class="modal" id="confirmModal">
+    <div class="modal-content">
+      <h3><i class="fas fa-exclamation-triangle"></i> Reset All Data?</h3>
+      <p>This will permanently delete all your subjects, study history, and settings. This action cannot be undone.</p>
+      <div class="modal-buttons">
+        <button class="modal-btn confirm" id="confirmReset">Yes, Reset Everything</button>
+        <button class="modal-btn cancel" id="cancelReset">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings-wrapper" id="settingsWrapper">
+    <!-- Header -->
+    <div class="settings-header">
+      <div class="header-left">
+        <a href="index.html" class="back-btn" id="backToDashboard">
+          <i class="fas fa-arrow-left"></i> Dashboard
+        </a>
+        <h1 class="page-title">Settings</h1>
+      </div>
+      <div class="theme-toggle" id="themeToggle">
+        <i class="fas fa-sun active" data-theme="light"></i>
+        <i class="fas fa-moon" data-theme="dark"></i>
+      </div>
+    </div>
+
+    <!-- Settings navigation -->
+    <div class="settings-nav">
+      <div class="settings-nav-item active" data-section="general">
+        <i class="fas fa-sliders-h"></i> General
+      </div>
+      <div class="settings-nav-item" data-section="pomodoro">
+        <i class="fas fa-clock"></i> Pomodoro
+      </div>
+      <div class="settings-nav-item" data-section="planner">
+        <i class="fas fa-calendar-alt"></i> Planner
+      </div>
+      <div class="settings-nav-item" data-section="notifications">
+        <i class="fas fa-bell"></i> Notifications
+      </div>
+      <div class="settings-nav-item" data-section="appearance">
+        <i class="fas fa-palette"></i> Appearance
+      </div>
+      <div class="settings-nav-item" data-section="ai">
+        <i class="fas fa-robot"></i> AI Assistant
+      </div>
+      <div class="settings-nav-item" data-section="data">
+        <i class="fas fa-database"></i> Data
+      </div>
+    </div>
+
+    <!-- GENERAL SECTION -->
+    <div class="settings-section active" id="section-general">
+      <div class="settings-card">
+        <div class="card-title">
+          <i class="fas fa-user"></i> Profile Settings
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Display Name</div>
+            <div class="setting-desc">Your name displayed across the app</div>
+          </div>
+          <div class="setting-control">
+            <input type="text" class="setting-select" id="displayName" value="FocusFlow User" style="width: 200px;">
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Academic Level</div>
+            <div class="setting-desc">High School, Undergraduate, Graduate</div>
+          </div>
+          <div class="setting-control">
+            <select class="setting-select" id="academicLevel">
+              <option value="highschool">High School</option>
+              <option value="undergraduate" selected>Undergraduate</option>
+              <option value="graduate">Graduate</option>
+              <option value="phd">PhD</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div class="card-title">
+          <i class="fas fa-globe"></i> Language & Region
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Language</div>
+            <div class="setting-desc">Choose your preferred language</div>
+          </div>
+          <div class="setting-control">
+            <select class="setting-select" id="language">
+              <option value="en" selected>English</option>
+              <option value="es">Español</option>
+              <option value="fr">Français</option>
+            </select>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Week Starts On</div>
+            <div class="setting-desc">First day of the week</div>
+          </div>
+          <div class="setting-control">
+            <select class="setting-select" id="weekStart">
+              <option value="sunday" selected>Sunday</option>
+              <option value="monday">Monday</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- POMODORO SECTION -->
+    <div class="settings-section" id="section-pomodoro">
+      <div class="settings-card">
+        <div class="card-title">
+          <i class="fas fa-clock"></i> Timer Durations
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Pomodoro Duration</div>
+            <div class="setting-desc">Length of focus sessions</div>
+          </div>
+          <div class="setting-control">
+            <div class="number-input">
+              <button class="decrement" data-target="pomodoroTime">-</button>
+              <input type="text" id="pomodoroTime" value="25" readonly>
+              <button class="increment" data-target="pomodoroTime">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Short Break</div>
+            <div class="setting-desc">Between Pomodoros</div>
+          </div>
+          <div class="setting-control">
+            <div class="number-input">
+              <button class="decrement" data-target="shortBreakTime">-</button>
+              <input type="text" id="shortBreakTime" value="5" readonly>
+              <button class="increment" data-target="shortBreakTime">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Long Break</div>
+            <div class="setting-desc">After 4 Pomodoros</div>
+          </div>
+          <div class="setting-control">
+            <div class="number-input">
+              <button class="decrement" data-target="longBreakTime">-</button>
+              <input type="text" id="longBreakTime" value="15" readonly>
+              <button class="increment" data-target="longBreakTime">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Auto-start Breaks</div>
+            <div class="setting-desc">Automatically start break after Pomodoro</div>
+          </div>
+          <div class="setting-control">
+            <label class="switch">
+              <input type="checkbox" id="autoStartBreaks" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PLANNER SECTION -->
+    <div class="settings-section" id="section-planner">
+      <div class="settings-card">
+        <div class="card-title">
+          <i class="fas fa-calendar-alt"></i> Study Preferences
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Default Study Hours</div>
+            <div class="setting-desc">Daily study target</div>
+          </div>
+          <div class="setting-control">
+            <div class="number-input">
+              <button class="decrement" data-target="dailyTarget">-</button>
+              <input type="text" id="dailyTarget" value="4" readonly>
+              <button class="increment" data-target="dailyTarget">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Default Difficulty</div>
+            <div class="setting-desc">Default difficulty for new subjects</div>
+          </div>
+          <div class="setting-control">
+            <select class="setting-select" id="defaultDifficulty">
+              <option value="easy">Easy</option>
+              <option value="medium" selected>Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NOTIFICATIONS SECTION -->
+    <div class="settings-section" id="section-notifications">
+      <div class="settings-card">
+        <div class="card-title">
+          <i class="fas fa-bell"></i> Notification Settings
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Desktop Notifications</div>
+            <div class="setting-desc">Show notifications on your desktop</div>
+          </div>
+          <div class="setting-control">
+            <label class="switch">
+              <input type="checkbox" id="desktopNotifications" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Sound Notifications</div>
+            <div class="setting-desc">Play sound for notifications</div>
+          </div>
+          <div class="setting-control">
+            <label class="switch">
+              <input type="checkbox" id="soundNotifications" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- APPEARANCE SECTION -->
+    <div class="settings-section" id="section-appearance">
+      <div class="settings-card">
+        <div class="card-title">
+          <i class="fas fa-palette"></i> Theme & Colors
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Dark Mode</div>
+            <div class="setting-desc">Switch between light and dark theme</div>
+          </div>
+          <div class="setting-control">
+            <label class="switch">
+              <input type="checkbox" id="darkModeToggle">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Accent Color</div>
+            <div class="setting-desc">Choose your primary color</div>
+          </div>
+          <div class="setting-control">
+            <div class="color-picker">
+              <div class="color-option active" style="background: #4f46e5;" data-color="#4f46e5"></div>
+              <div class="color-option" style="background: #c084fc;" data-color="#c084fc"></div>
+              <div class="color-option" style="background: #10b981;" data-color="#10b981"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI ASSISTANT SECTION - NEW -->
+    <div class="settings-section" id="section-ai">
+      <div class="settings-card">
+        <div class="card-title">
+          <i class="fas fa-robot"></i> AI Assistant Settings
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">OpenAI API Key</div>
+            <div class="setting-desc">Enter your OpenAI API key to enable AI features</div>
+          </div>
+          <div class="setting-control">
+            <input type="password" class="setting-select" id="openAIKey" placeholder="sk-..." style="width: 300px;">
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">AI Model</div>
+            <div class="setting-desc">Choose GPT model</div>
+          </div>
+          <div class="setting-control">
+            <select class="setting-select" id="aiModel">
+              <option value="gpt-3.5-turbo" selected>GPT-3.5 Turbo</option>
+              <option value="gpt-4">GPT-4 (Requires access)</option>
+            </select>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Enable AI Assistant</div>
+            <div class="setting-desc">Show AI assistant button</div>
+          </div>
+          <div class="setting-control">
+            <label class="switch">
+              <input type="checkbox" id="enableAI" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Study Recommendations</div>
+            <div class="setting-desc">Get AI-powered study tips</div>
+          </div>
+          <div class="setting-control">
+            <label class="switch">
+              <input type="checkbox" id="aiRecommendations" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DATA SECTION -->
+    <div class="settings-section" id="section-data">
+      <div class="settings-card">
+        <div class="card-title">
+          <i class="fas fa-database"></i> Data Management
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Export Data</div>
+            <div class="setting-desc">Download your study data as JSON</div>
+          </div>
+          <div class="setting-control">
+            <button class="save-btn" id="exportData" style="padding: 10px 25px;">
+              <i class="fas fa-download"></i> Export
+            </button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Import Data</div>
+            <div class="setting-desc">Restore data from backup</div>
+          </div>
+          <div class="setting-control">
+            <input type="file" id="importFile" accept=".json" style="display: none;">
+            <button class="reset-btn" id="importData" style="padding: 10px 25px;">
+              <i class="fas fa-upload"></i> Import
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-card danger-zone">
+        <div class="card-title" style="color: var(--accent-red);">
+          <i class="fas fa-exclamation-triangle"></i> Danger Zone
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Reset All Data</div>
+            <div class="setting-desc">Permanently delete all your subjects, sessions, and history</div>
+          </div>
+          <div class="setting-control">
+            <button class="danger-btn" id="resetAllData">
+              <i class="fas fa-trash"></i> Reset Everything
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div class="card-title">
+          <i class="fas fa-info-circle"></i> About
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Version</div>
+            <div class="setting-desc">FocusFlow v2.0.0 with AI Assistant</div>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Storage Used</div>
+            <div class="setting-desc" id="storageUsed">Calculating...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Save bar -->
+    <div class="save-bar">
+      <button class="reset-btn" id="resetToDefaults">Reset to Defaults</button>
+      <button class="save-btn" id="saveSettings"><i class="fas fa-check"></i> Save Changes</button>
+    </div>
+  </div>
+
+  <!-- AI Assistant -->
+  <div class="ai-assistant">
+    <button class="ai-toggle" id="aiToggle">
+      <i class="fas fa-robot"></i>
+    </button>
+    <div class="ai-chat" id="aiChat">
+      <div class="ai-header">
+        <span><i class="fas fa-robot" style="color: var(--accent-purple);"></i> AI Study Assistant</span>
+        <button id="closeAI"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="ai-messages" id="aiMessages">
+        <div class="ai-message">
+          <div class="message-content">Hi! I can help you configure your settings!</div>
+        </div>
+      </div>
+      <div class="ai-input">
+        <input type="text" id="aiQuestion" placeholder="Ask me about settings...">
+        <button id="askAI"><i class="fas fa-paper-plane"></i></button>
+      </div>
+      <div class="ai-suggestions">
+        <button class="suggestion-btn" data-query="How do I set up AI?">🤖 Setup AI</button>
+        <button class="suggestion-btn" data-query="What settings should I change?">⚙️ Recommended</button>
+        <button class="suggestion-btn" data-query="How to backup data?">💾 Backup guide</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Loading animation
+    const loader = document.getElementById('loading-screen');
+    const wrapper = document.getElementById('settingsWrapper');
+    const transitionOverlay = document.getElementById('pageTransition');
+    
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        loader.style.opacity = '0';
+        loader.style.visibility = 'hidden';
+        wrapper.classList.add('loaded');
+        
+        // Calculate storage
+        let totalSize = 0;
+        for (let key in localStorage) {
+          if (localStorage.hasOwnProperty(key)) {
+            totalSize += (localStorage[key].length * 2) / 1024 / 1024;
+          }
+        }
+        document.getElementById('storageUsed').innerText = totalSize.toFixed(2) + ' MB';
+      }, 500);
+    });
+
+    // Theme toggle
+    const themeToggle = document.getElementById('themeToggle');
+    const sunIcon = themeToggle.querySelector('.fa-sun');
+    const moonIcon = themeToggle.querySelector('.fa-moon');
+    const body = document.body;
+    const darkModeToggle = document.getElementById('darkModeToggle');
+
+    function setTheme(theme) {
+      if (theme === 'dark') {
+        body.classList.add('dark');
+        sunIcon.classList.remove('active');
+        moonIcon.classList.add('active');
+        if (darkModeToggle) darkModeToggle.checked = true;
+      } else {
+        body.classList.remove('dark');
+        sunIcon.classList.add('active');
+        moonIcon.classList.remove('active');
+        if (darkModeToggle) darkModeToggle.checked = false;
+      }
+      localStorage.setItem('focusflow-theme', theme);
+    }
+
+    const savedTheme = localStorage.getItem('focusflow-theme') || 'light';
+    setTheme(savedTheme);
+
+    themeToggle.addEventListener('click', (e) => {
+      if (e.target.classList.contains('fa-sun')) setTheme('light');
+      else if (e.target.classList.contains('fa-moon')) setTheme('dark');
+    });
+
+    if (darkModeToggle) {
+      darkModeToggle.addEventListener('change', (e) => {
+        setTheme(e.target.checked ? 'dark' : 'light');
+      });
+    }
+
+    // Back button
+    document.getElementById('backToDashboard').addEventListener('click', (e) => {
+      e.preventDefault();
+      transitionOverlay.classList.add('active');
+      setTimeout(() => {
+        window.location.href = 'index.html';
+      }, 300);
+    });
+
+    // Settings navigation
+    const navItems = document.querySelectorAll('.settings-nav-item');
+    const sections = document.querySelectorAll('.settings-section');
+
+    navItems.forEach(item => {
+      item.addEventListener('click', () => {
+        navItems.forEach(n => n.classList.remove('active'));
+        item.classList.add('active');
+        
+        const sectionId = 'section-' + item.dataset.section;
+        sections.forEach(s => s.classList.remove('active'));
+        document.getElementById(sectionId).classList.add('active');
+      });
+    });
+
+    // Number inputs
+    document.querySelectorAll('.increment').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.dataset.target;
+        const input = document.getElementById(targetId);
+        if (input) {
+          let value = parseInt(input.value) || 0;
+          value += 1;
+          if (targetId === 'pomodoroTime' && value > 60) value = 60;
+          if (targetId === 'shortBreakTime' && value > 30) value = 30;
+          if (targetId === 'longBreakTime' && value > 60) value = 60;
+          if (targetId === 'dailyTarget' && value > 12) value = 12;
+          input.value = value;
+        }
+      });
+    });
+
+    document.querySelectorAll('.decrement').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.dataset.target;
+        const input = document.getElementById(targetId);
+        if (input) {
+          let value = parseInt(input.value) || 0;
+          value -= 1;
+          if (value < 1) value = 1;
+          input.value = value;
+        }
+      });
+    });
+
+    // Color picker
+    const colorOptions = document.querySelectorAll('.color-option');
+    colorOptions.forEach(option => {
+      option.addEventListener('click', () => {
+        colorOptions.forEach(o => o.classList.remove('active'));
+        option.classList.add('active');
+        const color = option.dataset.color;
+        document.documentElement.style.setProperty('--accent-indigo', color);
+      });
+    });
+
+    // Reset all data modal
+    const modal = document.getElementById('confirmModal');
+    const resetBtn = document.getElementById('resetAllData');
+    const confirmReset = document.getElementById('confirmReset');
+    const cancelReset = document.getElementById('cancelReset');
+
+    resetBtn.addEventListener('click', () => {
+      modal.classList.add('active');
+    });
+
+    cancelReset.addEventListener('click', () => {
+      modal.classList.remove('active');
+    });
+
+    confirmReset.addEventListener('click', () => {
+      localStorage.clear();
+      setTheme('light');
+      window.location.reload();
+    });
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        modal.classList.remove('active');
+      }
+    });
+
+    // Export data
+    document.getElementById('exportData').addEventListener('click', () => {
+      const data = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        data[key] = localStorage.getItem(key);
+      }
+      
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `focusflow-backup-${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+    });
+
+    // Import data
+    document.getElementById('importData').addEventListener('click', () => {
+      document.getElementById('importFile').click();
+    });
+
+    document.getElementById('importFile').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const data = JSON.parse(e.target.result);
+            for (let key in data) {
+              localStorage.setItem(key, data[key]);
+            }
+            window.location.reload();
+          } catch (err) {
+            alert('Invalid backup file');
+          }
+        };
+        reader.readAsText(file);
+      }
+    });
+
+    // Reset to defaults
+    document.getElementById('resetToDefaults').addEventListener('click', () => {
+      if (confirm('Reset all settings to default values?')) {
+        document.getElementById('pomodoroTime').value = '25';
+        document.getElementById('shortBreakTime').value = '5';
+        document.getElementById('longBreakTime').value = '15';
+        document.getElementById('dailyTarget').value = '4';
+        document.getElementById('autoStartBreaks').checked = true;
+        document.getElementById('desktopNotifications').checked = true;
+        document.getElementById('soundNotifications').checked = true;
+        document.getElementById('defaultDifficulty').value = 'medium';
+        setTheme('light');
+      }
+    });
+
+    // Save settings
+    document.getElementById('saveSettings').addEventListener('click', () => {
+      const settings = {
+        displayName: document.getElementById('displayName').value,
+        academicLevel: document.getElementById('academicLevel').value,
+        language: document.getElementById('language').value,
+        weekStart: document.getElementById('weekStart').value,
+        pomodoroTime: document.getElementById('pomodoroTime').value,
+        shortBreakTime: document.getElementById('shortBreakTime').value,
+        longBreakTime: document.getElementById('longBreakTime').value,
+        autoStartBreaks: document.getElementById('autoStartBreaks').checked,
+        dailyTarget: document.getElementById('dailyTarget').value,
+        defaultDifficulty: document.getElementById('defaultDifficulty').value,
+        desktopNotifications: document.getElementById('desktopNotifications').checked,
+        soundNotifications: document.getElementById('soundNotifications').checked,
+        // AI Settings
+        openAIKey: document.getElementById('openAIKey').value,
+        aiModel: document.getElementById('aiModel').value,
+        enableAI: document.getElementById('enableAI').checked,
+        aiRecommendations: document.getElementById('aiRecommendations').checked
+      };
+
+      localStorage.setItem('focusflow-settings', JSON.stringify(settings));
+      localStorage.setItem('openai-api-key', settings.openAIKey);
+      
+      const saveBtn = document.getElementById('saveSettings');
+      saveBtn.innerHTML = '<i class="fas fa-check"></i> Saved!';
+      setTimeout(() => {
+        saveBtn.innerHTML = '<i class="fas fa-check"></i> Save Changes';
+      }, 2000);
+    });
+
+    // Load saved settings
+    function loadSettings() {
+      const saved = localStorage.getItem('focusflow-settings');
+      if (saved) {
+        const settings = JSON.parse(saved);
+        
+        if (settings.displayName) document.getElementById('displayName').value = settings.displayName;
+        if (settings.academicLevel) document.getElementById('academicLevel').value = settings.academicLevel;
+        if (settings.language) document.getElementById('language').value = settings.language;
+        if (settings.weekStart) document.getElementById('weekStart').value = settings.weekStart;
+        if (settings.pomodoroTime) document.getElementById('pomodoroTime').value = settings.pomodoroTime;
+        if (settings.shortBreakTime) document.getElementById('shortBreakTime').value = settings.shortBreakTime;
+        if (settings.longBreakTime) document.getElementById('longBreakTime').value = settings.longBreakTime;
+        if (settings.autoStartBreaks !== undefined) document.getElementById('autoStartBreaks').checked = settings.autoStartBreaks;
+        if (settings.dailyTarget) document.getElementById('dailyTarget').value = settings.dailyTarget;
+        if (settings.defaultDifficulty) document.getElementById('defaultDifficulty').value = settings.defaultDifficulty;
+        if (settings.desktopNotifications !== undefined) document.getElementById('desktopNotifications').checked = settings.desktopNotifications;
+        if (settings.soundNotifications !== undefined) document.getElementById('soundNotifications').checked = settings.soundNotifications;
+        
+        // AI Settings
+        if (settings.openAIKey) document.getElementById('openAIKey').value = settings.openAIKey;
+        if (settings.aiModel) document.getElementById('aiModel').value = settings.aiModel;
+        if (settings.enableAI !== undefined) document.getElementById('enableAI').checked = settings.enableAI;
+        if (settings.aiRecommendations !== undefined) document.getElementById('aiRecommendations').checked = settings.aiRecommendations;
+      }
+    }
+
+    loadSettings();
+
+    // AI Assistant
+    class AIAssistant {
+      constructor() {
+        this.init();
+      }
+      
+      init() {
+        const aiToggle = document.getElementById('aiToggle');
+        const aiChat = document.getElementById('aiChat');
+        const closeAI = document.getElementById('closeAI');
+        
+        if (!aiToggle || !aiChat || !closeAI) return;
+        
+        aiToggle.addEventListener('click', () => {
+          aiChat.classList.toggle('active');
+        });
+        
+        closeAI.addEventListener('click', () => {
+          aiChat.classList.remove('active');
+        });
+        
+        document.getElementById('askAI').addEventListener('click', () => this.askQuestion());
+        document.getElementById('aiQuestion').addEventListener('keypress', (e) => {
+          if (e.key === 'Enter') this.askQuestion();
+        });
+        
+        document.querySelectorAll('.suggestion-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.getElementById('aiQuestion').value = btn.dataset.query;
+            this.askQuestion();
+          });
+        });
+      }
+      
+      addMessage(text, sender) {
+        const messagesDiv = document.getElementById('aiMessages');
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${sender}-message`;
+        messageDiv.innerHTML = `<div class="message-content">${text}</div>`;
+        messagesDiv.appendChild(messageDiv);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+      }
+      
+      askQuestion() {
+        const question = document.getElementById('aiQuestion').value;
+        if (!question) return;
+        
+        this.addMessage(question, 'user');
+        document.getElementById('aiQuestion').value = '';
+        
+        setTimeout(() => {
+          let response = "I can help you configure your settings!";
+          
+          if (question.includes('AI') || question.includes('setup')) {
+            response = "To set up AI, get an API key from OpenAI's website and paste it in the AI Assistant section.";
+          } else if (question.includes('settings')) {
+            response = "I recommend enabling dark mode and setting your Pomodoro timer to 25/5/15 minutes.";
+          } else if (question.includes('backup')) {
+            response = "Use the Export Data button in the Data section to backup your study history.";
+          }
+          
+          this.addMessage(response, 'ai');
+        }, 1000);
+      }
+    }
+
+    // Initialize AI Assistant
+    const enableAI = document.getElementById('enableAI');
+    if (!enableAI || enableAI.checked) {
+      new AIAssistant();
+    }
+  </script>
+</body>
+</html>

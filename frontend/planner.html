@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FocusFlow · Smart Study Planner</title>
+  <!-- Font & icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- PDF Export Library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Inter', sans-serif;
+    }
+
+    :root {
+      --bg-primary: #f8fafc;
+      --bg-sidebar: rgba(255,255,255,0.75);
+      --card-bg: rgba(255,255,255,0.8);
+      --text-primary: #0b1120;
+      --text-secondary: #334155;
+      --glass-border: rgba(255,255,255,0.5);
+      --shadow: 0 20px 35px -8px rgba(0,0,0,0.1), 0 0 0 1px rgba(0,0,0,0.02);
+      --accent-indigo: #4f46e5;
+      --accent-purple: #c084fc;
+      --accent-green: #10b981;
+      --accent-orange: #f59e0b;
+      --accent-red: #ef4444;
+      --chart-grid: #e2e8f0;
+      --card-blur: blur(12px);
+      --icon-bg: #ffffffcc;
+    }
+
+    body.dark {
+      --bg-primary: #0f172a;
+      --bg-sidebar: rgba(18,25,40,0.8);
+      --card-bg: rgba(30,41,59,0.7);
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --glass-border: rgba(255,255,255,0.06);
+      --shadow: 0 20px 35px -8px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.03);
+      --chart-grid: #334155;
+      --icon-bg: #1e293b;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      transition: background-color 0.3s ease, color 0.2s ease;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+    }
+
+    /* Page transition */
+    .page-transition {
+      position: fixed;
+      inset: 0;
+      background: var(--bg-primary);
+      z-index: 10000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(10px);
+    }
+    .page-transition.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .transition-spinner {
+      width: 48px;
+      height: 48px;
+      border: 3px solid var(--accent-indigo);
+      border-top-color: var(--accent-purple);
+      border-radius: 50%;
+      animation: spin 0.8s infinite linear;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Loading animation */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      background: var(--bg-primary);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      transition: opacity 0.5s ease, visibility 0.5s;
+      pointer-events: none;
+    }
+    .loading-spinner {
+      width: 64px;
+      height: 64px;
+      border: 4px solid var(--accent-indigo);
+      border-top-color: var(--accent-purple);
+      border-radius: 50%;
+      animation: spin 1s infinite linear;
+    }
+
+    /* Main container */
+    .planner-wrapper {
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.6s ease, transform 0.5s ease;
+    }
+    .planner-wrapper.loaded {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Header */
+    .planner-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 30px;
+      background: var(--card-bg);
+      backdrop-filter: var(--card-blur);
+      border: 1px solid var(--glass-border);
+      border-radius: 60px;
+      padding: 12px 24px;
+      box-shadow: var(--shadow);
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .back-btn {
+      background: var(--icon-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 40px;
+      padding: 10px 20px;
+      color: var(--text-primary);
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+    }
+    .back-btn:hover {
+      background: var(--accent-indigo);
+      color: white;
+      transform: translateX(-4px);
+    }
+    .page-title {
+      font-family: 'Poppins', sans-serif;
+      font-size: 1.8rem;
+      background: linear-gradient(135deg, var(--accent-indigo), var(--accent-purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .theme-toggle {
+      background: var(--icon-bg);
+      border-radius: 40px;
+      padding: 6px;
+      width: 64px;
+      display: flex;
+      justify-content: space-between;
+      border: 1px solid var(--glass-border);
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .theme-toggle i {
+      font-size: 1.5rem;
+      border-radius: 30px;
+      padding: 6px 12px;
+      transition: 0.2s;
+      color: var(--text-secondary);
+    }
+    .theme-toggle i.active {
+      background: var(--accent-indigo);
+      color: white;
+    }
+
+    /* Main card */
+    .planner-card {
+      background: var(--card-bg);
+      backdrop-filter: var(--card-blur);
+      border: 1px solid var(--glass-border);
+      border-radius: 48px;
+      padding: 40px;
+      box-shadow: var(--shadow);
+      margin-bottom: 30px;
+    }
+
+    /* Stats */
+    .planner-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      margin-bottom: 40px;
+    }
+    .stat-item {
+      background: rgba(255,255,255,0.3);
+      backdrop-filter: blur(4px);
+      border-radius: 30px;
+      padding: 20px;
+      border: 1px solid var(--glass-border);
+      text-align: center;
+      transition: all 0.3s ease;
+    }
+    .stat-item:hover {
+      transform: translateY(-4px);
+      border-color: var(--accent-indigo);
+    }
+    .stat-icon {
+      font-size: 2rem;
+      color: var(--accent-purple);
+      margin-bottom: 10px;
+    }
+    .stat-label {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      margin-bottom: 5px;
+    }
+    .stat-number {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent-indigo);
+    }
+
+    /* Form grid */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      margin-bottom: 32px;
+    }
+
+    /* Floating labels */
+    .input-group {
+      position: relative;
+      margin-top: 8px;
+    }
+    .input-group input,
+    .input-group select {
+      width: 100%;
+      padding: 22px 18px 8px 18px;
+      border-radius: 28px;
+      border: 1.5px solid var(--chart-grid);
+      background: rgba(255,255,255,0.3);
+      backdrop-filter: blur(4px);
+      color: var(--text-primary);
+      font-size: 1rem;
+      transition: all 0.2s;
+      outline: none;
+    }
+    .input-group input:focus,
+    .input-group select:focus {
+      border-color: var(--accent-indigo);
+      box-shadow: 0 10px 25px -15px var(--accent-indigo);
+      background: rgba(255,255,255,0.6);
+    }
+    .input-group label {
+      position: absolute;
+      left: 20px;
+      top: 16px;
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      transition: 0.2s ease;
+      pointer-events: none;
+      background: var(--card-bg);
+      padding: 0 6px;
+      backdrop-filter: blur(2px);
+      border-radius: 20px;
+    }
+    .input-group input:focus ~ label,
+    .input-group input:not(:placeholder-shown) ~ label,
+    .input-group select:valid ~ label {
+      top: -10px;
+      left: 16px;
+      font-size: 0.75rem;
+      background: linear-gradient(135deg, var(--accent-indigo), #a78bfa);
+      color: white;
+      padding: 2px 12px;
+      border-radius: 30px;
+    }
+
+    /* Add button */
+    .add-btn {
+      grid-column: span 3;
+      background: linear-gradient(115deg, #4f46e5, #8b5cf6, #c084fc);
+      border: none;
+      padding: 20px;
+      border-radius: 60px;
+      font-weight: 600;
+      font-size: 1.2rem;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 20px 35px -12px #4f46e5;
+      border: 1px solid rgba(255,255,255,0.4);
+    }
+    .add-btn:hover {
+      transform: translateY(-4px) scale(1.02);
+      box-shadow: 0 30px 45px -10px #6d28d9;
+    }
+    .add-btn i {
+      transition: transform 0.3s ease;
+    }
+    .add-btn:hover i {
+      transform: rotate(90deg) scale(1.1);
+    }
+
+    /* Daily card */
+    .daily-card {
+      background: linear-gradient(135deg, rgba(79,70,229,0.1), rgba(192,132,252,0.1));
+      backdrop-filter: blur(8px);
+      border-radius: 80px;
+      padding: 24px 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 1px solid var(--glass-border);
+      margin-bottom: 40px;
+      box-shadow: var(--shadow);
+    }
+    .daily-label {
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      font-size: 1.2rem;
+    }
+    .daily-label i {
+      font-size: 2rem;
+      color: var(--accent-purple);
+    }
+    .daily-value {
+      font-size: 3rem;
+      font-weight: 800;
+      background: linear-gradient(145deg, #1e1b4b, #4f46e5);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .unit {
+      font-size: 1.2rem;
+      color: var(--accent-purple);
+      margin-left: 8px;
+    }
+
+    /* Sort buttons - NEW */
+    .sort-section {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 25px;
+      flex-wrap: wrap;
+    }
+    .sort-btn {
+      padding: 12px 25px;
+      border-radius: 40px;
+      background: var(--icon-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-secondary);
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sort-btn i {
+      color: var(--accent-purple);
+    }
+    .sort-btn.active {
+      background: linear-gradient(135deg, var(--accent-indigo), var(--accent-purple));
+      color: white;
+    }
+    .sort-btn.active i {
+      color: white;
+    }
+    .sort-btn:hover:not(.active) {
+      background: rgba(79,70,229,0.1);
+    }
+
+    /* Subject list */
+    .subject-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-top: 20px;
+    }
+    .subject-item {
+      background: rgba(255,255,255,0.4);
+      backdrop-filter: blur(4px);
+      border-radius: 70px;
+      padding: 20px 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 1px solid var(--glass-border);
+      transition: all 0.3s ease;
+      animation: slideIn 0.3s ease-out;
+      position: relative;
+      overflow: hidden;
+    }
+    .subject-item::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 6px;
+      background: var(--priority-color, transparent);
+    }
+    @keyframes slideIn {
+      0% { opacity: 0; transform: translateX(-20px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
+    .subject-item:hover {
+      background: white;
+      transform: scale(1.01) translateX(10px);
+      box-shadow: 0 15px 30px -18px var(--accent-indigo);
+    }
+    .subject-info {
+      display: flex;
+      align-items: center;
+      gap: 25px;
+      flex: 1;
+    }
+    .subject-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #4f46e5, #a78bfa);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 700;
+      font-size: 1.4rem;
+    }
+    .subject-details {
+      flex: 1;
+    }
+    .subject-name {
+      font-weight: 700;
+      font-size: 1.3rem;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .priority-badge {
+      padding: 4px 12px;
+      border-radius: 30px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .subject-meta {
+      display: flex;
+      gap: 30px;
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      flex-wrap: wrap;
+    }
+    .subject-meta span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .subject-meta i {
+      color: var(--accent-purple);
+    }
+    .difficulty-badge {
+      padding: 4px 12px;
+      border-radius: 30px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .difficulty-easy {
+      background: #10b98120;
+      color: #10b981;
+    }
+    .difficulty-medium {
+      background: #f59e0b20;
+      color: #f59e0b;
+    }
+    .difficulty-hard {
+      background: #ef444420;
+      color: #ef4444;
+    }
+    .subject-actions {
+      display: flex;
+      gap: 10px;
+    }
+    .action-btn {
+      width: 45px;
+      height: 45px;
+      border-radius: 45px;
+      border: 1px solid var(--glass-border);
+      background: var(--icon-bg);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 1.1rem;
+    }
+    .action-btn:hover {
+      background: var(--accent-indigo);
+      color: white;
+      transform: scale(1.1);
+    }
+    .todo-btn:hover {
+      background: var(--accent-green);
+      color: white;
+    }
+    .delete-btn:hover {
+      background: var(--accent-red);
+      color: white;
+    }
+
+    /* Todo Modal - NEW */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      backdrop-filter: blur(5px);
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    .modal.active {
+      display: flex;
+    }
+    .modal-content {
+      background: var(--card-bg);
+      backdrop-filter: var(--card-blur);
+      border: 1px solid var(--glass-border);
+      border-radius: 50px;
+      padding: 40px;
+      max-width: 500px;
+      width: 90%;
+      box-shadow: var(--shadow);
+      animation: modalPop 0.3s ease-out;
+    }
+    @keyframes modalPop {
+      0% { opacity: 0; transform: scale(0.9); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .modal h3 {
+      font-size: 1.8rem;
+      margin-bottom: 10px;
+    }
+    #todoSubjectName {
+      color: var(--accent-indigo);
+      font-weight: 600;
+      margin-bottom: 25px;
+    }
+    .todo-list {
+      max-height: 300px;
+      overflow-y: auto;
+      margin-bottom: 20px;
+    }
+    .todo-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 30px;
+      margin-bottom: 8px;
+      transition: all 0.2s;
+    }
+    .todo-item:hover {
+      background: rgba(79,70,229,0.1);
+    }
+    .todo-item input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+    }
+    .delete-todo {
+      margin-left: auto;
+      background: none;
+      border: none;
+      color: var(--accent-red);
+      cursor: pointer;
+      width: 30px;
+      height: 30px;
+      border-radius: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .delete-todo:hover {
+      background: rgba(239,68,68,0.2);
+    }
+    .modal-buttons {
+      display: flex;
+      gap: 15px;
+      margin-top: 20px;
+    }
+    .modal-btn {
+      flex: 1;
+      padding: 15px;
+      border-radius: 40px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .modal-btn.cancel {
+      background: var(--icon-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-secondary);
+    }
+
+    /* Export button - NEW */
+    .export-section {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 30px;
+    }
+    .export-btn {
+      background: var(--icon-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 40px;
+      padding: 15px 35px;
+      color: var(--text-primary);
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .export-btn:hover {
+      background: var(--accent-green);
+      color: white;
+    }
+    .export-btn i {
+      font-size: 1.2rem;
+    }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      padding: 60px;
+      background: rgba(255,255,255,0.3);
+      border-radius: 80px;
+      border: 2px dashed var(--accent-indigo);
+    }
+
+    /* AI Assistant */
+    .ai-assistant {
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      z-index: 1000;
+    }
+    .ai-toggle {
+      width: 60px;
+      height: 60px;
+      border-radius: 60px;
+      background: linear-gradient(135deg, var(--accent-indigo), var(--accent-purple));
+      border: none;
+      color: white;
+      font-size: 1.8rem;
+      cursor: pointer;
+      box-shadow: 0 10px 25px -5px var(--accent-indigo);
+      animation: pulse 2s infinite;
+    }
+    .ai-toggle:hover {
+      transform: scale(1.1);
+    }
+    .ai-chat {
+      position: absolute;
+      bottom: 80px;
+      right: 0;
+      width: 350px;
+      height: 500px;
+      background: var(--card-bg);
+      backdrop-filter: var(--card-blur);
+      border: 1px solid var(--glass-border);
+      border-radius: 30px;
+      box-shadow: var(--shadow);
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .ai-chat.active {
+      display: flex;
+    }
+    .ai-header {
+      padding: 20px;
+      border-bottom: 1px solid var(--glass-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .ai-header button {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .ai-messages {
+      flex: 1;
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+    .message {
+      max-width: 80%;
+    }
+    .user-message {
+      align-self: flex-end;
+    }
+    .user-message .message-content {
+      background: var(--accent-indigo);
+      color: white;
+      padding: 12px 18px;
+      border-radius: 25px 25px 5px 25px;
+    }
+    .ai-message .message-content {
+      background: var(--icon-bg);
+      padding: 12px 18px;
+      border-radius: 25px 25px 25px 5px;
+    }
+    .ai-input {
+      padding: 15px;
+      border-top: 1px solid var(--glass-border);
+      display: flex;
+      gap: 10px;
+    }
+    .ai-input input {
+      flex: 1;
+      padding: 12px 18px;
+      border-radius: 40px;
+      border: 1px solid var(--glass-border);
+      background: var(--icon-bg);
+      color: var(--text-primary);
+    }
+    .ai-input button {
+      width: 45px;
+      height: 45px;
+      border-radius: 45px;
+      background: var(--accent-indigo);
+      border: none;
+      color: white;
+      cursor: pointer;
+    }
+    .ai-suggestions {
+      padding: 0 15px 15px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .suggestion-btn {
+      padding: 8px 15px;
+      border-radius: 30px;
+      background: var(--icon-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .suggestion-btn:hover {
+      background: var(--accent-indigo);
+      color: white;
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .add-btn { grid-column: span 1; }
+      .planner-stats { grid-template-columns: 1fr; }
+      .planner-card { padding: 25px; }
+      .daily-card { flex-direction: column; gap: 15px; }
+      .sort-section { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Page transition -->
+  <div class="page-transition" id="pageTransition">
+    <div class="transition-spinner"></div>
+  </div>
+
+  <!-- Loading animation -->
+  <div id="loading-screen"><div class="loading-spinner"></div></div>
+
+  <!-- Todo Modal -->
+  <div class="modal" id="todoModal">
+    <div class="modal-content">
+      <h3><i class="fas fa-tasks" style="color: var(--accent-purple);"></i> Subject Tasks</h3>
+      <p id="todoSubjectName"></p>
+      
+      <div class="todo-list" id="todoList">
+        <!-- Tasks will appear here -->
+      </div>
+      
+      <div style="display: flex; gap: 10px;">
+        <input type="text" id="newTodoInput" placeholder="Add a new task..." class="setting-select" style="flex: 1; padding: 15px;">
+        <button class="add-btn" id="addTodoBtn" style="padding: 15px 25px; width: auto;">Add</button>
+      </div>
+      
+      <div class="modal-buttons">
+        <button class="modal-btn cancel" id="closeTodoModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="planner-wrapper" id="plannerWrapper">
+    <!-- Header -->
+    <div class="planner-header">
+      <div class="header-left">
+        <a href="index.html" class="back-btn" id="backToDashboard">
+          <i class="fas fa-arrow-left"></i> Dashboard
+        </a>
+        <h1 class="page-title">Study Planner</h1>
+      </div>
+      <div class="theme-toggle" id="themeToggle">
+        <i class="fas fa-sun active" data-theme="light"></i>
+        <i class="fas fa-moon" data-theme="dark"></i>
+      </div>
+    </div>
+
+    <!-- Main card -->
+    <div class="planner-card">
+      <!-- Stats -->
+      <div class="planner-stats">
+        <div class="stat-item">
+          <div class="stat-icon"><i class="fas fa-book"></i></div>
+          <div class="stat-label">Total Subjects</div>
+          <div class="stat-number" id="totalSubjects">4</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-icon"><i class="fas fa-clock"></i></div>
+          <div class="stat-label">Study Hours/Week</div>
+          <div class="stat-number" id="totalHours">18.5</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-icon"><i class="fas fa-check-circle"></i></div>
+          <div class="stat-label">Completed</div>
+          <div class="stat-number" id="completedCount">2</div>
+        </div>
+      </div>
+
+      <!-- Add subject form -->
+      <div class="form-grid">
+        <div class="input-group">
+          <input type="text" id="subjectName" placeholder=" " value="Data Structures">
+          <label>📚 Subject name</label>
+        </div>
+        <div class="input-group">
+          <input type="date" id="examDate" value="2025-07-15">
+          <label>📅 Exam date</label>
+        </div>
+        <div class="input-group">
+          <select id="difficulty">
+            <option value="easy">🌱 Easy</option>
+            <option value="medium" selected>⚡ Medium</option>
+            <option value="hard">🔥 Hard</option>
+          </select>
+          <label>🎯 Difficulty</label>
+        </div>
+        <button class="add-btn" id="addSubjectBtn">
+          <i class="fas fa-plus-circle"></i> Add Subject
+        </button>
+      </div>
+
+      <!-- Daily recommendation -->
+      <div class="daily-card">
+        <span class="daily-label">
+          <i class="fas fa-moon"></i> Recommended daily study
+        </span>
+        <span>
+          <span class="daily-value" id="dailyHours">2.8</span>
+          <span class="unit">hours</span>
+        </span>
+      </div>
+
+      <!-- Sort buttons - NEW -->
+      <div class="sort-section">
+        <button class="sort-btn active" data-sort="priority">
+          <i class="fas fa-fire"></i> Priority
+        </button>
+        <button class="sort-btn" data-sort="date">
+          <i class="fas fa-calendar"></i> Exam Date
+        </button>
+        <button class="sort-btn" data-sort="difficulty">
+          <i class="fas fa-chart-bar"></i> Difficulty
+        </button>
+        <button class="sort-btn" data-sort="name">
+          <i class="fas fa-sort-alpha-down"></i> Name
+        </button>
+      </div>
+
+      <!-- Subject list -->
+      <div class="subject-list" id="subjectList">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Export PDF button - NEW -->
+      <div class="export-section">
+        <button class="export-btn" id="exportPDF">
+          <i class="fas fa-file-pdf"></i> Export Study Plan as PDF
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Assistant -->
+  <div class="ai-assistant">
+    <button class="ai-toggle" id="aiToggle">
+      <i class="fas fa-robot"></i>
+    </button>
+    <div class="ai-chat" id="aiChat">
+      <div class="ai-header">
+        <span><i class="fas fa-robot" style="color: var(--accent-purple);"></i> AI Study Assistant</span>
+        <button id="closeAI"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="ai-messages" id="aiMessages">
+        <div class="ai-message">
+          <div class="message-content">Hi! Ask me about your study plan!</div>
+        </div>
+      </div>
+      <div class="ai-input">
+        <input type="text" id="aiQuestion" placeholder="Ask me anything...">
+        <button id="askAI"><i class="fas fa-paper-plane"></i></button>
+      </div>
+      <div class="ai-suggestions">
+        <button class="suggestion-btn" data-query="What should I study today?">📚 Today's focus</button>
+        <button class="suggestion-btn" data-query="Am I on track for my exams?">🎯 Exam readiness</button>
+        <button class="suggestion-btn" data-query="Create a study schedule">📅 Make schedule</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Loading animation
+    const loader = document.getElementById('loading-screen');
+    const wrapper = document.getElementById('plannerWrapper');
+    const transitionOverlay = document.getElementById('pageTransition');
+    
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        loader.style.opacity = '0';
+        loader.style.visibility = 'hidden';
+        wrapper.classList.add('loaded');
+      }, 500);
+    });
+
+    // Theme toggle
+    const themeToggle = document.getElementById('themeToggle');
+    const sunIcon = themeToggle.querySelector('.fa-sun');
+    const moonIcon = themeToggle.querySelector('.fa-moon');
+    const body = document.body;
+
+    function setTheme(theme) {
+      if (theme === 'dark') {
+        body.classList.add('dark');
+        sunIcon.classList.remove('active');
+        moonIcon.classList.add('active');
+      } else {
+        body.classList.remove('dark');
+        sunIcon.classList.add('active');
+        moonIcon.classList.remove('active');
+      }
+      localStorage.setItem('focusflow-theme', theme);
+    }
+
+    const savedTheme = localStorage.getItem('focusflow-theme') || 'light';
+    setTheme(savedTheme);
+
+    themeToggle.addEventListener('click', (e) => {
+      if (e.target.classList.contains('fa-sun')) setTheme('light');
+      else if (e.target.classList.contains('fa-moon')) setTheme('dark');
+    });
+
+    // Back button
+    document.getElementById('backToDashboard').addEventListener('click', (e) => {
+      e.preventDefault();
+      transitionOverlay.classList.add('active');
+      setTimeout(() => {
+        window.location.href = 'index.html';
+      }, 300);
+    });
+
+    // ---------- SMART PRIORITY SYSTEM ----------
+    let subjects = [
+      { name: 'Data Structures', examDate: '2025-06-20', difficulty: 'hard', completed: false },
+      { name: 'Linear Algebra', examDate: '2025-05-30', difficulty: 'medium', completed: true },
+      { name: 'English Literature', examDate: '2025-06-12', difficulty: 'easy', completed: false },
+      { name: 'Physics', examDate: '2025-07-01', difficulty: 'hard', completed: false }
+    ];
+
+    // Todo system
+    let todos = JSON.parse(localStorage.getItem('focusflow-todos') || '{}');
+    let currentSubjectIndex = null;
+
+    // Priority calculation
+    function calculatePriority(examDate, difficulty, completed) {
+      if (completed) return 0;
+      
+      const today = new Date();
+      const exam = new Date(examDate);
+      const daysLeft = Math.ceil((exam - today) / (1000*60*60*24));
+      
+      let priority;
+      if (daysLeft <= 3) priority = 100;
+      else if (daysLeft <= 7) priority = 80;
+      else if (daysLeft <= 14) priority = 60;
+      else if (daysLeft <= 30) priority = 40;
+      else priority = 20;
+      
+      const difficultyMultiplier = {
+        'hard': 1.5,
+        'medium': 1.0,
+        'easy': 0.7
+      };
+      
+      return Math.round(priority * (difficultyMultiplier[difficulty] || 1));
+    }
+
+    function getPriorityInfo(priority) {
+      if (priority >= 100) return { text: '🔴 CRITICAL', color: '#ef4444' };
+      if (priority >= 80) return { text: '🟠 URGENT', color: '#f59e0b' };
+      if (priority >= 60) return { text: '🟡 SOON', color: '#eab308' };
+      if (priority >= 40) return { text: '🟢 LATER', color: '#10b981' };
+      return { text: '⚪ DISTANT', color: '#6b7280' };
+    }
+
+    // Sort function
+    function sortSubjects(method) {
+      switch(method) {
+        case 'priority':
+          subjects.sort((a, b) => {
+            const priorityA = calculatePriority(a.examDate, a.difficulty, a.completed);
+            const priorityB = calculatePriority(b.examDate, b.difficulty, b.completed);
+            return priorityB - priorityA;
+          });
+          break;
+        case 'date':
+          subjects.sort((a, b) => new Date(a.examDate) - new Date(b.examDate));
+          break;
+        case 'difficulty':
+          const diffOrder = { 'hard': 3, 'medium': 2, 'easy': 1 };
+          subjects.sort((a, b) => diffOrder[b.difficulty] - diffOrder[a.difficulty]);
+          break;
+        case 'name':
+          subjects.sort((a, b) => a.name.localeCompare(b.name));
+          break;
+      }
+      renderSubjects();
+    }
+
+    // Render subjects
+    function renderSubjects() {
+      if (subjects.length === 0) {
+        subjectList.innerHTML = `
+          <div class="empty-state">
+            <i class="fas fa-book-open" style="font-size: 3rem; margin-bottom: 20px;"></i>
+            <p>No subjects yet. Add your first subject above!</p>
+          </div>
+        `;
+        updateStats();
+        return;
+      }
+
+      let html = '';
+      subjects.forEach((sub, index) => {
+        const priority = calculatePriority(sub.examDate, sub.difficulty, sub.completed);
+        const priorityInfo = getPriorityInfo(priority);
+        const examDate = new Date(sub.examDate);
+        const formatted = examDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        
+        let difficultyClass = 'difficulty-medium';
+        let difficultyIcon = '⚡';
+        if (sub.difficulty === 'easy') {
+          difficultyClass = 'difficulty-easy';
+          difficultyIcon = '🌱';
+        } else if (sub.difficulty === 'hard') {
+          difficultyClass = 'difficulty-hard';
+          difficultyIcon = '🔥';
+        }
+
+        const subjectId = sub.name.replace(/\s+/g, '-').toLowerCase();
+        const todoCount = todos[subjectId] ? todos[subjectId].length : 0;
+        const completedTodos = todos[subjectId] ? todos[subjectId].filter(t => t.completed).length : 0;
+
+        html += `
+          <div class="subject-item" style="--priority-color: ${priorityInfo.color}">
+            <div class="subject-info">
+              <span class="subject-icon">${index + 1}</span>
+              <div class="subject-details">
+                <div class="subject-name">
+                  ${sub.name}
+                  ${sub.completed ? ' <span style="color:#10b981;">✓ Completed</span>' : ''}
+                  <span class="priority-badge" style="background: ${priorityInfo.color}20; color: ${priorityInfo.color}">
+                    ${priorityInfo.text}
+                  </span>
+                </div>
+                <div class="subject-meta">
+                  <span><i class="far fa-calendar"></i> ${formatted}</span>
+                  <span><i class="fas fa-bolt"></i> <span class="difficulty-badge ${difficultyClass}">${difficultyIcon} ${sub.difficulty}</span></span>
+                  <span><i class="fas fa-tasks"></i> ${completedTodos}/${todoCount} tasks</span>
+                </div>
+              </div>
+            </div>
+            <div class="subject-actions">
+              <button class="action-btn todo-btn" onclick="openTodoModal(${index})" title="Manage tasks">
+                <i class="fas fa-tasks"></i>
+              </button>
+              <button class="action-btn" onclick="toggleComplete(${index})" title="${sub.completed ? 'Undo' : 'Complete'}">
+                <i class="fas ${sub.completed ? 'fa-undo' : 'fa-check'}"></i>
+              </button>
+              <button class="action-btn delete-btn" onclick="deleteSubject(${index})" title="Delete">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      });
+
+      document.getElementById('subjectList').innerHTML = html;
+      updateStats();
+    }
+
+    // Todo functions
+    window.openTodoModal = function(index) {
+      currentSubjectIndex = index;
+      const subject = subjects[index];
+      document.getElementById('todoSubjectName').innerText = subject.name;
+      renderTodos(index);
+      document.getElementById('todoModal').classList.add('active');
+    };
+
+    function renderTodos(subjectIndex) {
+      const subject = subjects[subjectIndex];
+      const subjectId = subject.name.replace(/\s+/g, '-').toLowerCase();
+      const subjectTodos = todos[subjectId] || [];
+      
+      let html = '';
+      subjectTodos.forEach((todo, idx) => {
+        html += `
+          <div class="todo-item">
+            <input type="checkbox" ${todo.completed ? 'checked' : ''} onchange="toggleTodo('${subjectId}', ${idx})">
+            <span style="${todo.completed ? 'text-decoration: line-through; opacity: 0.6;' : ''}">${todo.text}</span>
+            <button class="delete-todo" onclick="deleteTodo('${subjectId}', ${idx})"><i class="fas fa-times"></i></button>
+          </div>
+        `;
+      });
+      
+      if (subjectTodos.length === 0) {
+        html = '<p style="text-align: center; color: var(--text-secondary); padding: 20px;">No tasks yet. Add one below!</p>';
+      }
+      
+      document.getElementById('todoList').innerHTML = html;
+    }
+
+    window.toggleTodo = function(subjectId, todoIndex) {
+      todos[subjectId][todoIndex].completed = !todos[subjectId][todoIndex].completed;
+      localStorage.setItem('focusflow-todos', JSON.stringify(todos));
+      renderTodos(currentSubjectIndex);
+      renderSubjects();
+    };
+
+    window.deleteTodo = function(subjectId, todoIndex) {
+      todos[subjectId].splice(todoIndex, 1);
+      if (todos[subjectId].length === 0) {
+        delete todos[subjectId];
+      }
+      localStorage.setItem('focusflow-todos', JSON.stringify(todos));
+      renderTodos(currentSubjectIndex);
+      renderSubjects();
+    };
+
+    document.getElementById('addTodoBtn').addEventListener('click', () => {
+      const input = document.getElementById('newTodoInput');
+      const text = input.value.trim();
+      
+      if (text && currentSubjectIndex !== null) {
+        const subject = subjects[currentSubjectIndex];
+        const subjectId = subject.name.replace(/\s+/g, '-').toLowerCase();
+        
+        if (!todos[subjectId]) todos[subjectId] = [];
+        
+        todos[subjectId].push({
+          text: text,
+          completed: false,
+          createdAt: new Date().toISOString()
+        });
+        
+        localStorage.setItem('focusflow-todos', JSON.stringify(todos));
+        input.value = '';
+        renderTodos(currentSubjectIndex);
+        renderSubjects();
+      }
+    });
+
+    document.getElementById('closeTodoModal').addEventListener('click', () => {
+      document.getElementById('todoModal').classList.remove('active');
+    });
+
+    // Subject actions
+    window.toggleComplete = function(index) {
+      subjects[index].completed = !subjects[index].completed;
+      renderSubjects();
+      saveSubjects();
+    };
+
+    window.deleteSubject = function(index) {
+      if (confirm('Delete this subject?')) {
+        subjects.splice(index, 1);
+        renderSubjects();
+        saveSubjects();
+      }
+    };
+
+    // Update stats
+    function updateStats() {
+      const total = subjects.length;
+      const completed = subjects.filter(s => s.completed).length;
+      
+      document.getElementById('totalSubjects').innerText = total;
+      document.getElementById('completedCount').innerText = completed;
+      
+      // Calculate total hours
+      let totalHours = 0;
+      subjects.forEach(s => {
+        if (!s.completed) {
+          totalHours += s.difficulty === 'hard' ? 35 : s.difficulty === 'medium' ? 20 : 10;
+        }
+      });
+      document.getElementById('totalHours').innerText = (totalHours / 10).toFixed(1);
+      
+      // Calculate daily hours
+      let dailyTotal = 0;
+      let count = 0;
+      subjects.forEach(s => {
+        if (!s.completed) {
+          const exam = new Date(s.examDate);
+          const today = new Date();
+          const diffDays = Math.ceil((exam - today) / (1000*60*60*24));
+          let base = s.difficulty === 'hard' ? 35 : s.difficulty === 'medium' ? 20 : 10;
+          dailyTotal += base / Math.max(diffDays, 1);
+          count++;
+        }
+      });
+      document.getElementById('dailyHours').innerText = count > 0 ? (dailyTotal / count).toFixed(1) : '0.0';
+    }
+
+    // Save to localStorage
+    function saveSubjects() {
+      localStorage.setItem('focusflow-subjects', JSON.stringify(subjects));
+    }
+
+    // Load from localStorage
+    function loadSubjects() {
+      const saved = localStorage.getItem('focusflow-subjects');
+      if (saved) {
+        subjects = JSON.parse(saved);
+      }
+      renderSubjects();
+    }
+
+    // Add subject
+    document.getElementById('addSubjectBtn').addEventListener('click', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('subjectName').value.trim();
+      if (!name) return;
+      
+      subjects.unshift({
+        name: name,
+        examDate: document.getElementById('examDate').value,
+        difficulty: document.getElementById('difficulty').value,
+        completed: false
+      });
+      
+      renderSubjects();
+      saveSubjects();
+      document.getElementById('subjectName').value = '';
+    });
+
+    // Sort buttons
+    document.querySelectorAll('.sort-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        sortSubjects(btn.dataset.sort);
+      });
+    });
+
+    // PDF Export
+    document.getElementById('exportPDF').addEventListener('click', () => {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      
+      // Title
+      doc.setFontSize(24);
+      doc.setTextColor(79, 70, 229);
+      doc.text('FocusFlow Study Plan', 20, 20);
+      
+      // Date
+      doc.setFontSize(12);
+      doc.setTextColor(100, 100, 100);
+      doc.text(`Generated: ${new Date().toLocaleDateString()}`, 20, 30);
+      
+      // Stats
+      doc.setFontSize(16);
+      doc.setTextColor(0, 0, 0);
+      doc.text('Overview', 20, 45);
+      
+      const completed = subjects.filter(s => s.completed).length;
+      const total = subjects.length;
+      
+      doc.setFontSize(12);
+      doc.text(`• Total Subjects: ${total}`, 25, 55);
+      doc.text(`• Completed: ${completed}`, 25, 62);
+      doc.text(`• Completion: ${total > 0 ? Math.round(completed/total*100) : 0}%`, 25, 69);
+      
+      // Subjects
+      doc.setFontSize(16);
+      doc.text('Subjects', 20, 85);
+      
+      let y = 95;
+      subjects.forEach((sub, index) => {
+        if (y > 270) {
+          doc.addPage();
+          y = 20;
+        }
+        
+        const examDate = new Date(sub.examDate).toLocaleDateString();
+        const priority = calculatePriority(sub.examDate, sub.difficulty, sub.completed);
+        const priorityInfo = getPriorityInfo(priority);
+        
+        doc.setFontSize(11);
+        doc.setTextColor(0, 0, 0);
+        doc.text(`${index + 1}. ${sub.name}`, 25, y);
+        doc.setTextColor(100, 100, 100);
+        doc.text(`Exam: ${examDate} | Difficulty: ${sub.difficulty} | ${sub.completed ? '✓ Completed' : '○ In Progress'}`, 30, y + 5);
+        
+        if (!sub.completed) {
+          doc.setTextColor(priorityInfo.color);
+          doc.text(priorityInfo.text, 150, y);
+        }
+        
+        y += 15;
+      });
+      
+      doc.save('focusflow-study-plan.pdf');
+    });
+
+    // AI Assistant
+    class AIAssistant {
+      constructor() {
+        this.init();
+      }
+      
+      init() {
+        document.getElementById('aiToggle').addEventListener('click', () => {
+          document.getElementById('aiChat').classList.toggle('active');
+        });
+        
+        document.getElementById('closeAI').addEventListener('click', () => {
+          document.getElementById('aiChat').classList.remove('active');
+        });
+        
+        document.getElementById('askAI').addEventListener('click', () => this.askQuestion());
+        document.getElementById('aiQuestion').addEventListener('keypress', (e) => {
+          if (e.key === 'Enter') this.askQuestion();
+        });
+        
+        document.querySelectorAll('.suggestion-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.getElementById('aiQuestion').value = btn.dataset.query;
+            this.askQuestion();
+          });
+        });
+      }
+      
+      addMessage(text, sender) {
+        const messagesDiv = document.getElementById('aiMessages');
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${sender}-message`;
+        messageDiv.innerHTML = `<div class="message-content">${text}</div>`;
+        messagesDiv.appendChild(messageDiv);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+      }
+      
+      askQuestion() {
+        const question = document.getElementById('aiQuestion').value;
+        if (!question) return;
+        
+        this.addMessage(question, 'user');
+        document.getElementById('aiQuestion').value = '';
+        
+        setTimeout(() => {
+          let response = "Based on your study plan, I recommend focusing on your high-priority subjects first.";
+          
+          if (question.includes('today')) {
+            const urgentSubjects = subjects.filter(s => {
+              if (s.completed) return false;
+              const priority = calculatePriority(s.examDate, s.difficulty, s.completed);
+              return priority >= 80;
+            });
+            
+            if (urgentSubjects.length > 0) {
+              response = `You should study ${urgentSubjects[0].name} today - it's your highest priority subject!`;
+            } else {
+              response = "You don't have any urgent deadlines. Consider reviewing your oldest subject.";
+            }
+          } else if (question.includes('track')) {
+            const completed = subjects.filter(s => s.completed).length;
+            const total = subjects.length;
+            const percent = total > 0 ? Math.round(completed/total*100) : 0;
+            response = `You've completed ${percent}% of your subjects. Keep up the good work!`;
+          } else if (question.includes('schedule')) {
+            response = "Based on your study history, mornings seem best for you. Try studying 9-11 AM daily.";
+          }
+          
+          this.addMessage(response, 'ai');
+        }, 1000);
+      }
+    }
+
+    // Initialize
+    loadSubjects();
+    new AIAssistant();
+
+    // Close modal on outside click
+    document.getElementById('todoModal').addEventListener('click', (e) => {
+      if (e.target === document.getElementById('todoModal')) {
+        document.getElementById('todoModal').classList.remove('active');
+      }
+    });
+  </script>
+</body>
+</html>
